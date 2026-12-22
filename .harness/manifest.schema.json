@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "harness manifest schema",
+  "schema_version": 1,
+  "description": "manifest.yaml 的版本化 schema。校验器 sensors/manifest-check.py 按本文件校验；schema 演进时 bump schema_version 并同步校验器。",
+  "type": "object",
+  "required": ["version", "component", "entrypoints", "commands", "invariants", "forbidden", "autonomy", "acceptance", "ledger"],
+  "properties": {
+    "version": {"type": "integer", "minimum": 1},
+    "harness_version": {"type": "string"},
+    "component": {
+      "type": "object",
+      "required": ["name", "archetype", "risk_level"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "archetype": {"enum": ["api-service+frontend", "api-service", "frontend", "cloud-native-service", "operator", "firmware-bmc", "library-sdk", "data-pipeline"]},
+        "risk_level": {"enum": ["low", "medium", "high"]},
+        "owner": {"type": "string"}
+      }
+    },
+    "entrypoints": {
+      "type": "object",
+      "required": ["frontend", "api"],
+      "properties": {
+        "frontend": {"type": "string", "minLength": 1},
+        "api": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+      }
+    },
+    "commands": {
+      "type": "object",
+      "required": ["fast_sensors", "slow_sensors"],
+      "properties": {
+        "fast_sensors": {"type": "string", "minLength": 1},
+        "slow_sensors": {"type": "string", "minLength": 1}
+      }
+    },
+    "invariants": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "forbidden": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "autonomy": {
+      "type": "object",
+      "required": ["default", "release"],
+      "properties": {
+        "default": {"type": "string", "pattern": "^L[0-3]"},
+        "release": {"type": "string", "pattern": "^L[0-3]"}
+      }
+    },
+    "acceptance": {
+      "type": "object",
+      "required": ["fast_sensors_must_pass", "critical_errors_allowed"],
+      "properties": {
+        "fast_sensors_must_pass": {"const": true},
+        "critical_errors_allowed": {"type": "integer", "minimum": 0}
+      }
+    },
+    "ledger": {
+      "type": "object",
+      "required": ["record_requested_vs_effective", "env_facts_source"],
+      "properties": {
+        "record_requested_vs_effective": {"const": true},
+        "env_facts_source": {"enum": ["executor"]}
+      }
+    }
+  }
+}

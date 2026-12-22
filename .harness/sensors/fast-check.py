@@ -102,6 +102,13 @@ if html:
           not re.search(r"supabase\.co|SUPABASE_URL|SUPABASE_ANON|SUPABASE_SERVICE|createClient|service_role", html))
     check("前端无硬编码密钥形状", not re.search(r"eyJ[A-Za-z0-9_-]{20,}", html))
 
+# 4. 子传感器：manifest schema 校验 + 行为断言（v0.1 接入）
+for sub, label in [("manifest-check.py", "manifest schema 校验"), ("behavior-check.py", "行为传感器")]:
+    r = subprocess.run([sys.executable, str(ROOT / ".harness" / "sensors" / sub)],
+                       capture_output=True, text=True)
+    tail = [l for l in r.stdout.splitlines() if "汇总" in l]
+    check(label + "全过", r.returncode == 0, tail[-1] if tail else (r.stderr or "")[:120])
+
 print("---")
 print(f"快传感器汇总: PASS {passed} / FAIL {failed}")
 sys.exit(1 if failed else 0)

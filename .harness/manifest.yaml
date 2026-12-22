@@ -1,6 +1,7 @@
 # todo-web harness manifest —— 唯一真源
 # AGENTS.md 与 guides/ 是本文件的投影/展开；冲突时以本文件为准。
-version: 1
+version: 2
+harness_version: 0.1
 component:
   name: todo-web
   archetype: api-service+frontend   # 单文件静态前端 + Vercel Functions + Supabase
@@ -20,6 +21,8 @@ entrypoints:
 commands:
   fast_sensors: python3 .harness/sensors/fast-check.py
   slow_sensors: python3 .harness/sensors/slow-check.py   # 当前为占位，缺真实库凭据时报 SKIP
+  manifest_sensors: python3 .harness/sensors/manifest-check.py   # 已接入 fast_sensors，也可单独跑
+  behavior_sensors: python3 .harness/sensors/behavior-check.py   # 已接入 fast_sensors，也可单独跑
   build: 无构建步骤
   deploy: 禁止 agent 执行（L3 人工）
 invariants:

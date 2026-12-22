@@ -1,0 +1,55 @@
+{
+  "run_id": "2026-12-22-v0.1",
+  "时间": "2026-12-22",
+  "agent": "harness试点执行",
+  "任务id": "pilot-05/pilot-06",
+  "请求参数": {
+    "范围": "v0.1 确定性改进：manifest schema 校验器 + 行为传感器 + 新故障注入，落 GitHub main"
+  },
+  "生效参数": {
+    "manifest": "version 1->2，新增 harness_version 0.1 与两条传感器命令；forbidden/risk_level 未动",
+    "新文件": [
+      ".harness/manifest.schema.json",
+      ".harness/sensors/manifest-check.py",
+      ".harness/sensors/behavior-check.py",
+      ".harness/ledger/2026-12-22-v0.1.json"
+    ],
+    "改文件": [
+      ".harness/manifest.yaml",
+      ".harness/sensors/fast-check.py",
+      ".harness/sensors/README.md",
+      ".harness/tasks/任务清单.json",
+      "自验报告.md"
+    ]
+  },
+  "请求与生效的diff": [
+    "YAML 解析用受限子集实现（标准库无 YAML），manifest 格式不变",
+    "deadline 日历合法性未断言锁定，记为盲区而非现状语义"
+  ],
+  "传感器结果": {
+    "manifest-check": "PASS 28 / FAIL 0",
+    "behavior-check": "PASS 54 / FAIL 0（13 抽取 + 41 断言）",
+    "fast": "基线 PASS 71 / FAIL 0（69 原有 + 2 子传感器接入）",
+    "slow": "SKIP（缺测试库，未变）",
+    "故障注入": "F6 risk_level 非法值抓到；F7 删 forbidden 段抓到；F8 前端 parseTags 去重改坏抓到；F9 api priority 归一改坏抓到；4/4，恢复后 71/0"
+  },
+  "实际打开的文件": [
+    ".harness/manifest.yaml",
+    ".harness/sensors/fast-check.py",
+    ".harness/sensors/README.md",
+    "index.html",
+    "api/todos.js",
+    "api/todos/[id].js"
+  ],
+  "diff摘要": "仅 harness 文件变更；组件代码 md5 与注入前一致，未部署、未碰 Supabase、未读密钥",
+  "环境事实_执行器生成": {
+    "cwd": "harness试点-todo-web",
+    "shell": "bash",
+    "工具清单": [
+      "python3 .harness/sensors/fast-check.py",
+      "python3 .harness/sensors/manifest-check.py",
+      "python3 .harness/sensors/behavior-check.py"
+    ]
+  },
+  "结论": "manifest 有 schema 校验、纯逻辑有行为断言；慢传感器/held-out/消融仍未跑，照实保留。"
+}

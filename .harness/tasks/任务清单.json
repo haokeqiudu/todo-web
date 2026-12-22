@@ -34,6 +34,24 @@
       "验收步骤": [
         "注册/登录/CRUD/越权隔离/会话过期五组断言在测试库跑通"
       ]
+    },
+    {
+      "id": "pilot-05",
+      "passes": true,
+      "标题": "manifest schema 校验器（v0.1）",
+      "验收步骤": [
+        "manifest-check.py 基线全过",
+        "risk_level 非法值与删 forbidden 段均被抓到"
+      ]
+    },
+    {
+      "id": "pilot-06",
+      "passes": true,
+      "标题": "行为传感器纯逻辑断言（v0.1）",
+      "验收步骤": [
+        "behavior-check.py 基线全过",
+        "parseTags 去重与 priority 归一改坏均被抓到"
+      ]
     }
   ],
   "说明": "任务清单：agent 每会话只做一条，只许翻自己那条的 passes，不许删改验收步骤。"
