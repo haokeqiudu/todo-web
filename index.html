@@ -288,7 +288,7 @@
   async function doAuth(path){
     var em=document.getElementById("auth-email").value.trim(), pw=document.getElementById("auth-password").value;
     var err=document.getElementById("auth-error");
-    if(!em || em.indexOf("@")<0){ err.textContent="邮箱格式不对"; return; }
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ err.textContent="邮箱格式不对"; return; }
     if(!pw || pw.length < 6){ err.textContent="密码至少需要 6 位"; return; }
     err.textContent="正在处理…";
     try {

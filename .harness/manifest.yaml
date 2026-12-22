@@ -1,7 +1,7 @@
 # todo-web harness manifest —— 唯一真源
 # AGENTS.md 是本文件的投影；冲突时以本文件为准。guides 三份散文经消融未证明边际收益，已删除（2026-12-22）。
-version: 5
-harness_version: 0.4
+version: 6
+harness_version: 0.5
 component:
   name: todo-web
   archetype: api-service+frontend   # 单文件静态前端 + Vercel Functions + Supabase
@@ -20,7 +20,7 @@ entrypoints:
     - DELETE /api/todos/:id
 commands:
   fast_sensors: python3 .harness/sensors/fast-check.py
-  slow_sensors: python3 .harness/sensors/slow-check.py   # 当前为占位，缺真实库凭据时报 SKIP
+  slow_sensors: python3 .harness/sensors/slow-check.py   # 本地假 Supabase 五组契约，不碰生产库；假库差异见传感器文件头
   manifest_sensors: python3 .harness/sensors/manifest-check.py   # 已接入 fast_sensors，也可单独跑
   behavior_sensors: python3 .harness/sensors/behavior-check.py   # 已接入 fast_sensors，也可单独跑
   perf_sensors: python3 .harness/sensors/perf-check.py   # 体积预算+纯函数基准，未接入 fast
@@ -47,6 +47,7 @@ acceptance:
   fault_injection_catch_rate_min: 3/3
   critical_errors_allowed: 0   # 见 evals/rubric.yaml 关键错误分层
   ablation: 已跑 2026-12-22，三档中位数均为 10，差 0 < 2 分删减线，guides 三份已删（见自验报告消融一节）
+  slow_contract_must_pass: true   # 假库契约五组，CI 同跑
 ledger:
   record_requested_vs_effective: true
   env_facts_source: executor   # 环境事实由执行器生成，不靠提示词描述

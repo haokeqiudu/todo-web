@@ -1,0 +1,32 @@
+{
+  "日期": "2026-12-22",
+  "轮次": "产品化地基轮（主线极简美学+智能输入，本轮只打地基）",
+  "请求": "慢传感器契约、golden刷新+held-out、CI接入、注册核查",
+  "生效改动": {
+    "slow-check.py": "假 Supabase 五组契约 32 条，不再 SKIP",
+    "api/auth/register.js": "邮箱正则校验、限流文案变体翻译、不带原始错误、注册有 session 时返回 access_token",
+    "api/auth/login.js": "邮箱正则、限流翻译大小写/下划线变体",
+    "api/auth/forgot-password.js": "邮箱正则",
+    "index.html": "前端邮箱正则与后端一致",
+    ".github/workflows/harness.yml": "push/PR 跑 fast/behavior/perf/slow",
+    "evals": "新 golden-05..08，旧 4 条退役回归；held-out 4 条封存只记哈希"
+  },
+  "红绿证据": {
+    "先红": "slow 28/4（注册无 token、邮箱@、a@b、限流原始错误）",
+    "后绿": "slow 32/0、fast 82/0、behavior 89/0、perf 4/0（api 体积超预算后压缩代码未抬预算）"
+  },
+  "故障注入": [
+    "去 GET user_id 过滤→FAIL 他人列表/冒充",
+    "去 [id] user_id 过滤→FAIL 越权 PATCH/DELETE",
+    "放行过期会话→FAIL 伪造/过期 token"
+  ],
+  "未测": [
+    "真实 Supabase 邮件发送与确认链接",
+    "真实 RLS 策略配置",
+    "生产 CRUD"
+  ],
+  "待用户": [
+    "Supabase 手工执行 note 列迁移",
+    "GitHub 后台开分支保护要求 harness 检查通过"
+  ]
+}

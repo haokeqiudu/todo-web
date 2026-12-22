@@ -1,0 +1,25 @@
+{
+  "说明": "held-out 只记哈希与难度，内容封存于仓库外；揭晓时以哈希核对未被改动。",
+  "tasks": [
+    {
+      "id": "held-01",
+      "难度": "中",
+      "sha256": "90f344751cc0f84ddbc131ad1cfe7c41a01f668e5746fa3b249eaedf04f1fa12"
+    },
+    {
+      "id": "held-02",
+      "难度": "中",
+      "sha256": "bb736ef5afa3677a50dfb81c42b8745f6018f75c51cdb7dbbb39419186f010bb"
+    },
+    {
+      "id": "held-03",
+      "难度": "低",
+      "sha256": "38de89b83046714d16397717bd66ec2cc5bf1fe90bf2ba18f40521994ccf56bc"
+    },
+    {
+      "id": "held-04",
+      "难度": "低",
+      "sha256": "074ff27377aa776f25c5ecedf8d8bf4c8c7ca4980509b8fb14bdb9ecedffb216"
+    }
+  ]
+}

@@ -16,7 +16,7 @@ function translateError(msg) {
   const m = String(msg || '');
   if (m.includes('Invalid login credentials')) return '邮箱或密码不对';
   if (m.includes('Email not confirmed')) return '邮箱未验证，请去邮箱点验证链接再登录';
-  if (m.includes('Email rate limit')) return '请求太频繁，请稍后再试';
+  if (/rate[ _-]?limit|too many requests/i.test(m)) return '请求太频繁，请稍后再试';
   if (m.includes('Invalid email')) return '邮箱格式不对';
   return '登录失败，请重试';
 }
@@ -28,7 +28,7 @@ module.exports = async (req, res) => {
   const body = await parseBody(req);
   const email = String(body.email || '').trim();
   const password = String(body.password || '');
-  if (!email || email.indexOf('@') < 0) { json(res, 400, { error: '邮箱格式不对' }); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { json(res, 400, { error: '邮箱格式不对' }); return; }
   if (!password) { json(res, 400, { error: '请输入密码' }); return; }
   const supabase = createClient(url, key);
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });

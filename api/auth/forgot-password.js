@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
   if (!url || !key) { json(res, 500, { error: '服务端未配置 Supabase，请联系管理员' }); return; }
   const body = await parseBody(req);
   const email = String(body.email || '').trim();
-  if (!email || email.indexOf('@') < 0) { json(res, 400, { error: '邮箱格式不对' }); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { json(res, 400, { error: '邮箱格式不对' }); return; }
   const supabase = createClient(url, key);
   const origin = req.headers.origin || '';
   const opts = origin ? { redirectTo: origin } : undefined;
