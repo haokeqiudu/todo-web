@@ -1,7 +1,7 @@
 # todo-web harness manifest —— 唯一真源
-# AGENTS.md 与 guides/ 是本文件的投影/展开；冲突时以本文件为准。
-version: 4
-harness_version: 0.3
+# AGENTS.md 是本文件的投影；冲突时以本文件为准。guides 三份散文经消融未证明边际收益，已删除（2026-12-22）。
+version: 5
+harness_version: 0.4
 component:
   name: todo-web
   archetype: api-service+frontend   # 单文件静态前端 + Vercel Functions + Supabase
@@ -46,7 +46,7 @@ acceptance:
   fast_sensors_must_pass: true
   fault_injection_catch_rate_min: 3/3
   critical_errors_allowed: 0   # 见 evals/rubric.yaml 关键错误分层
-  ablation: 待跑（预注册规则见 evals/消融预注册.md，不许编分数）
+  ablation: 已跑 2026-12-22，三档中位数均为 10，差 0 < 2 分删减线，guides 三份已删（见自验报告消融一节）
 ledger:
   record_requested_vs_effective: true
   env_facts_source: executor   # 环境事实由执行器生成，不靠提示词描述

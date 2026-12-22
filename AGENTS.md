@@ -11,9 +11,6 @@
 
 1. `.harness/manifest.yaml` — 类型、命令、风险、禁止项、验收线，唯一真源
 2. `.harness/discover.md` — 扫描事实与未测项
-3. `.harness/guides/失败模式清单.md` — 改相关代码前必读
-4. `.harness/guides/不变量.md` — 归一与组合行为规则
-5. `.harness/guides/架构地图.md` — 三层结构与维护税
 
 ## 怎么干活
 
@@ -32,15 +29,17 @@
 - 前端引入 Supabase 地址/密钥/createClient 直连
 - 改验收标准、rubric 关键错误、manifest 的 forbidden 与 risk_level
 
-## 关键不变量（细节见 guides/不变量.md）
+## 关键不变量
 
 - 响应形状：GET {todos, stats:{total,done}}（?tag= 筛选，stats 按全部算）、POST/PATCH {todo}、DELETE {ok:true}；改形状先更新传感器与 manifest
 - 优先级高/中/低、日期 YYYY-MM-DD 或空、标签 ≤5 个每 ≤8 字、重复四档、备注 note 字符串 ≤200 字旧数据默认空（note 列需人工迁移，见 guides/note列迁移草稿.sql；加列前备注不落库但应用不崩）
 - 公共逻辑在多个 api 文件重复实现，改一处必须搜索同步全部副本
 - 云端写失败不改本地缓存；会话过期回登录态，不拿旧缓存冒充云端
+- 筛选/标签/搜索同时生效只过滤显示；统计按全部算。重复待办完成时生成下一条并推后到大于今天（月末截断）；逾期只标未完成且截止早于今天；删除只撤销最近一次并恢复原位置；编辑后为空不保存，添加空内容后端 400
+- 前端状态存 localStorage（`todo-web-session-*`、`todo-web-cloud-cache-<user_id>`、`todo-web-bg`）；旧本地数据首次登录导入云端只弹一次。主界面 CRUD 未在真实库测过，本地全绿不等于云端可用，接口形状改动部署后需人工实测
 
 ## 验收
 
 - 快传感器全过 + rubric 无关键错误，才算可提交评审
 - 合并人批（L1）；鉴权相关变更人工必审；发布人批（L3）
-- golden 任务与消融规则在 `.harness/evals/`，消融待跑，不许编分数
+- golden 任务与消融规则在 `.harness/evals/`；消融已跑（2026-12-22），guides 三份未证明边际收益已删除，结论见自验报告
