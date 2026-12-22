@@ -27,6 +27,8 @@
   ],
   "待用户": [
     "Supabase 手工执行 note 列迁移",
-    "GitHub 后台开分支保护要求 harness 检查通过"
-  ]
+    "GitHub 后台开分支保护要求 harness 检查通过",
+    "GitHub 网页手工创建 .github/workflows/harness.yml 或授集成 workflows 权限"
+  ],
+  "CI落地": "workflow 文件本地已写，GitHub App 对 workflows 路径 403 被拒，待用户网页手工创建或授 workflows 权限"
 }
