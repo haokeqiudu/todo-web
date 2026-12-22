@@ -1,0 +1,48 @@
+# todo-web harness manifest —— 唯一真源
+# AGENTS.md 与 guides/ 是本文件的投影/展开；冲突时以本文件为准。
+version: 1
+component:
+  name: todo-web
+  archetype: api-service+frontend   # 单文件静态前端 + Vercel Functions + Supabase
+  risk_level: medium                # 鉴权/隔离相关变更按 high 走人工关卡
+  owner: 待确认                      # Interview 未知项，不编造
+entrypoints:
+  frontend: index.html
+  api:
+    - POST /api/auth/register
+    - POST /api/auth/login
+    - POST /api/auth/logout
+    - POST /api/auth/forgot-password
+    - GET /api/todos
+    - POST /api/todos
+    - PATCH /api/todos/:id
+    - DELETE /api/todos/:id
+commands:
+  fast_sensors: python3 .harness/sensors/fast-check.py
+  slow_sensors: python3 .harness/sensors/slow-check.py   # 当前为占位，缺真实库凭据时报 SKIP
+  build: 无构建步骤
+  deploy: 禁止 agent 执行（L3 人工）
+invariants:
+  - 前端只调同域 /api，不含 Supabase 地址、密钥、createClient
+  - 待办接口先核验会话，再按会话 user_id 过滤，不信任前端 user_id
+  - 响应形状：GET /api/todos -> {todos:[...]}；POST/PATCH -> {todo:{...}}；DELETE/logout/forgot -> {ok:true}
+  - todo 字段：id, content, done, priority(高/中/低), deadline(YYYY-MM-DD|null), tags(<=5, 每<=8字), repeat_rule(不重复/每天/每周/每月), created_at
+  - 密钥只在服务端环境变量，仓库只许出现变量名
+forbidden:
+  - 读/写 Supabase 生产库、改表结构（只能出草稿等人批）
+  - 读/写/打印任何密钥值
+  - push GitHub、部署 Vercel
+  - 放宽鉴权：去掉 getUser 核验或 user_id 过滤
+  - 改验收标准本身、改本 manifest 的 forbidden 与 risk_level
+autonomy:
+  default: L1            # 改代码、跑传感器、开 PR；合并人批
+  auth_changes: L1+人工必审
+  release: L3            # 发布必须人批
+acceptance:
+  fast_sensors_must_pass: true
+  fault_injection_catch_rate_min: 3/3
+  critical_errors_allowed: 0   # 见 evals/rubric.yaml 关键错误分层
+  ablation: 待跑（预注册规则见 evals/消融预注册.md，不许编分数）
+ledger:
+  record_requested_vs_effective: true
+  env_facts_source: executor   # 环境事实由执行器生成，不靠提示词描述
