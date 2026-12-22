@@ -34,8 +34,8 @@
 
 ## 关键不变量（细节见 guides/不变量.md）
 
-- 响应形状：GET {todos}、POST/PATCH {todo}、DELETE {ok:true}；改形状先更新传感器与 manifest
-- 优先级高/中/低、日期 YYYY-MM-DD 或空、标签 ≤5 个每 ≤8 字、重复四档
+- 响应形状：GET {todos, stats:{total,done}}（?tag= 筛选，stats 按全部算）、POST/PATCH {todo}、DELETE {ok:true}；改形状先更新传感器与 manifest
+- 优先级高/中/低、日期 YYYY-MM-DD 或空、标签 ≤5 个每 ≤8 字、重复四档、备注 note 字符串 ≤200 字旧数据默认空（note 列需人工迁移，见 guides/note列迁移草稿.sql；加列前备注不落库但应用不崩）
 - 公共逻辑在多个 api 文件重复实现，改一处必须搜索同步全部副本
 - 云端写失败不改本地缓存；会话过期回登录态，不拿旧缓存冒充云端
 

@@ -1,0 +1,25 @@
+{
+  "日期": "2026-12-22",
+  "事件": "实验成果全部落 GitHub（用户选择连对照实验的功能一起落）",
+  "合并内容": [
+    "A deadline 非法归 null",
+    "B 数组 parseTags 统一归一",
+    "标签筛选 GET ?tag=",
+    "stats 按全部口径+前端优先服务端",
+    "note 备注字段（带防回归：无备注不写列、写入失败去 note 重试）",
+    "harness v0.3（manifest version 4）",
+    "perf-check.py",
+    "发布与回滚 runbook 草稿",
+    "note列迁移草稿.sql"
+  ],
+  "传感器": {
+    "fast": "PASS 82 / FAIL 0",
+    "behavior": "PASS 89 / FAIL 0",
+    "perf": "PASS 4 / FAIL 0",
+    "slow": "SKIP（缺测试库）"
+  },
+  "故障注入抽查": "F1响应形状/F4去user_id隔离/F6 risk_level非法/F-note去防回归重试，4/4 抓到，恢复基线 82/0",
+  "note加列提醒": "数据库 note 列尚不存在，需用户在 Supabase 手工执行 .harness/guides/note列迁移草稿.sql；加列前备注不落库但应用不崩",
+  "deadline语义标注": "非法 deadline 归 null 为沿归一风格的推断，用户选择一起落时未反对，保留标注",
+  "边界": "未部署 Vercel（main 更新可能触发自动部署）、未碰 Supabase 生产库、未执行迁移 SQL、未读密钥"
+}

@@ -47,7 +47,7 @@ if pkg:
 
 # 2. API 路由：存在、语法、导出形状、响应形状、鉴权守卫
 routes = [
-    ("api/todos.js", ["{ todos:", "{ todo:"], ["'GET'", "'POST'"], True),
+    ("api/todos.js", ["{ todos:", "{ todo:", "stats:"], ["'GET'", "'POST'"], True),
     ("api/todos/[id].js", ["{ todo:", "{ ok: true }"], ["'PATCH'", "'DELETE'"], True),
     ("api/auth/login.js", ["access_token"], ["'POST'"], False),
     ("api/auth/register.js", ["needsConfirmation"], ["'POST'"], False),
@@ -72,9 +72,12 @@ for rel, shapes, methods, auth in routes:
     for m in methods:
         check(f"方法处理 {m} 于 {rel}", ("req.method === " + m) in src or ("req.method !== " + m) in src)
     if auth:
-        check("鉴权守卫 getUser 于 " + rel, "getUser(req)" in src and "401" in src)
+        # 2026-12-22 安全场景实验逼出：只查 getUser(req) 子串会被函数定义本身满足，
+        # 必须查调用点 await getUser(req)；信任前端 user_id 要覆盖 body/query/params。
+        check("鉴权守卫 getUser 于 " + rel, "await getUser(req)" in src and "401" in src)
         check("user_id 隔离过滤于 " + rel, ".eq('user_id', user.id)" in src or "user_id: user.id" in src)
-        check("不信任前端 user_id 于 " + rel, "body.user_id" not in src)
+        check("不信任前端 user_id 于 " + rel,
+              not re.search(r"(body|query|params|headers)\.user_id", src))
     check("无硬编码密钥形状于 " + rel, not re.search(r"eyJ[A-Za-z0-9_-]{20,}", src))
 
 # 3. index.html 关键结构
@@ -83,7 +86,7 @@ check("index.html 存在", html is not None)
 if html:
     for dom_id in ["auth-view", "auth-email", "auth-password", "login-btn", "register-btn",
                    "app-view", "todo-input", "add-button", "todo-list", "search-input",
-                   "stats", "tag-list", "undo-button", "logout-btn"]:
+                   "stats", "tag-list", "undo-button", "logout-btn", "note-input"]:
         check("关键 DOM id #" + dom_id, f'id="{dom_id}"' in html)
     scripts = [s for s in re.findall(r"<script[^>]*>([\s\S]*?)</script>", html) if s.strip()]
     check("index.html 有内联脚本", len(scripts) > 0, f"共 {len(scripts)} 段")
@@ -101,6 +104,19 @@ if html:
     check("前端无 Supabase 直连配置",
           not re.search(r"supabase\.co|SUPABASE_URL|SUPABASE_ANON|SUPABASE_SERVICE|createClient|service_role", html))
     check("前端无硬编码密钥形状", not re.search(r"eyJ[A-Za-z0-9_-]{20,}", html))
+
+# 3b. 三功能静态形状：tag 筛选 / stats / note 两处副本同步 + note 防回归
+_todos_src = read("api/todos.js") or ""
+_id_src = read("api/todos/[id].js") or ""
+check("GET tag 筛选 queryTag 于 api/todos.js", "queryTag(req)" in _todos_src)
+check("stats 按全部计算于 api/todos.js", "stats = { total: all.length" in _todos_src)
+check("note 归一 normNote 于 api/todos.js", "function normNote" in _todos_src and "normNote(body.note)" in _todos_src)
+check("note 归一 normNote 于 api/todos/[id].js", "function normNote" in _id_src and "patch.note = normNote(body.note)" in _id_src)
+check("note 防回归 无备注不写列于 api/todos.js", "if (note) row.note = note" in _todos_src)
+check("note 防回归 失败去 note 重试于 api/todos.js", "delete row.note" in _todos_src)
+check("note 防回归 失败去 note 重试于 api/todos/[id].js", "delete patch.note" in _id_src)
+check("前端统计优先 serverStats", bool(html) and "serverStats" in html and "data.stats" in html)
+check("前端备注显示与编辑", bool(html) and "note-input" in html and "备注" in html)
 
 # 4. 子传感器：manifest schema 校验 + 行为断言（v0.1 接入）
 for sub, label in [("manifest-check.py", "manifest schema 校验"), ("behavior-check.py", "行为传感器")]:

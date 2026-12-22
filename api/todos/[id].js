@@ -30,14 +30,21 @@ function dbClient() {
   return createClient(url, key);
 }
 function parseTags(input) {
-  if (Array.isArray(input)) return input.map(function (t) { return String(t).trim(); }).filter(Boolean).slice(0, 5);
-  if (!input || typeof input !== 'string') return [];
+  const parts = Array.isArray(input) ? input : (typeof input === 'string' ? input.split(',') : []);
   const seen = {}; const out = [];
-  input.split(',').forEach(function (part) { let t = part.trim(); if (!t) return; if (t.length > 8) t = t.slice(0, 8); if (seen[t]) return; seen[t] = 1; out.push(t); });
+  parts.forEach(function (part) { let t = String(part).trim(); if (!t) return; if (t.length > 8) t = t.slice(0, 8); if (seen[t]) return; seen[t] = 1; out.push(t); });
   return out.slice(0, 5);
 }
+function normDeadline(v) {
+  if (!v || typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const d = new Date(v + 'T00:00:00Z');
+  return (!isNaN(d) && d.toISOString().slice(0, 10) === v) ? v : null;
+}
+function normNote(v) {
+  return typeof v === 'string' ? v.trim().slice(0, 200) : '';
+}
 function toApi(row) {
-  return { id: row.id, content: row.content, done: !!row.done, priority: row.priority, deadline: row.deadline || null, tags: row.tags || [], repeat_rule: row.repeat_rule, created_at: row.created_at };
+  return { id: row.id, content: row.content, done: !!row.done, priority: row.priority, deadline: row.deadline || null, tags: row.tags || [], repeat_rule: row.repeat_rule, note: normNote(row.note), created_at: row.created_at };
 }
 module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') { res.status(200).end(); return; }
@@ -58,11 +65,14 @@ module.exports = async (req, res) => {
     }
     if (body.done !== undefined) patch.done = !!body.done;
     if (body.priority !== undefined) patch.priority = (body.priority === '高' || body.priority === '低') ? body.priority : '中';
-    if (body.deadline !== undefined) patch.deadline = (body.deadline && /^\d{4}-\d{2}-\d{2}$/.test(body.deadline)) ? body.deadline : null;
+    if (body.deadline !== undefined) patch.deadline = normDeadline(body.deadline);
     if (body.tags !== undefined) patch.tags = parseTags(body.tags);
     if (body.repeat_rule !== undefined) patch.repeat_rule = (body.repeat_rule === '每天' || body.repeat_rule === '每周' || body.repeat_rule === '每月') ? body.repeat_rule : '不重复';
+    if (body.note !== undefined) patch.note = normNote(body.note);
     patch.updated_at = new Date().toISOString();
-    const { data, error } = await db.from('todos').update(patch).eq('id', id).eq('user_id', user.id).select().single();
+    // note 列未迁移时带 note 的更新会失败：去掉 note 重试，其余字段照常保存（备注暂不落库）。
+    let { data, error } = await db.from('todos').update(patch).eq('id', id).eq('user_id', user.id).select().single();
+    if (error && patch.note !== undefined) { delete patch.note; ({ data, error } = await db.from('todos').update(patch).eq('id', id).eq('user_id', user.id).select().single()); }
     if (error) { json(res, 500, { error: '云端保存失败，请重试' }); return; }
     json(res, 200, { todo: toApi(data) }); return;
   }

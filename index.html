@@ -38,9 +38,9 @@
   .hint { font-size: 13px; color: #666; }
   body.dark .hint { color: #aaa; }
   .add-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  #todo-input, #tag-input { flex: 1; min-width: 160px; padding: 11px 14px; font-size: 16px; border: 1px solid #ddd; border-radius: 999px; outline: none; }
+  #todo-input, #tag-input, #note-input { flex: 1; min-width: 160px; padding: 11px 14px; font-size: 16px; border: 1px solid #ddd; border-radius: 999px; outline: none; }
   .add-row select, .add-row input[type="date"] { padding: 8px 10px; font-size: 14px; border: 1px solid #ddd; border-radius: 999px; background: #fff; }
-  body.dark #todo-input, body.dark #tag-input, body.dark .add-row select, body.dark .add-row input[type="date"], body.dark #search-input, body.dark .auth-input { background: #333; color: #eee; border-color: #444; }
+  body.dark #todo-input, body.dark #tag-input, body.dark #note-input, body.dark .add-row select, body.dark .add-row input[type="date"], body.dark #search-input, body.dark .auth-input { background: #333; color: #eee; border-color: #444; }
   #add-button, .primary-btn { padding: 10px 20px; font-size: 15px; font-weight: 700; border: 0; border-radius: 999px; background: #e44332; color: #fff; cursor: pointer; }
   #error-message, .auth-error { min-height: 20px; margin: 8px 0 0; color: #c00; font-size: 14px; }
   #search-input { width: 100%; padding: 11px 16px; font-size: 15px; border: 1px solid #ddd; border-radius: 999px; outline: none; margin-bottom: 8px; }
@@ -61,6 +61,8 @@
   .tag-pill { background: #f0f0f0; color: #555; border-radius: 999px; padding: 2px 8px; font-size: 12px; }
   body.dark .tag-pill { background: rgba(255,255,255,0.12); color: #ccc; }
   .repeat-label { color: #888; font-size: 12px; }
+  .note-text { color: #666; font-size: 13px; word-break: break-word; }
+  body.dark .note-text { color: #aaa; }
   .text-btn { padding: 4px 8px; font-size: 13px; border: 0; background: #f5f5f5; border-radius: 999px; color: #666; cursor: pointer; }
   body.dark .text-btn { background: rgba(255,255,255,0.12); color: #ccc; }
   .spacer { flex: 1; }
@@ -110,6 +112,7 @@
             <select id="add-priority" aria-label="优先级"><option value="高">高优先级</option><option value="中" selected>中优先级</option><option value="低">低优先级</option></select>
             <input id="add-deadline" type="date" aria-label="截止日期">
             <input id="tag-input" type="text" placeholder="标签，用逗号分隔，最多 5 个" aria-label="标签">
+            <input id="note-input" type="text" placeholder="备注（可选，最多 200 字）" aria-label="备注" maxlength="200">
             <select id="add-repeat" aria-label="重复"><option value="不重复" selected>不重复</option><option value="每天">每天</option><option value="每周">每周</option><option value="每月">每月</option></select>
             <button id="add-button" type="button">添加</button>
           </div>
@@ -136,17 +139,18 @@
   </div>
 </div>
 <script>
-  function parseTags(s){ if(Array.isArray(s)) return s.map(function(t){return String(t).trim();}).filter(Boolean).slice(0,5); if(!s) return []; var seen={}; var out=[]; s.split(",").forEach(function(p){ var t=p.trim(); if(!t) return; if(t.length>8) t=t.slice(0,8); if(seen[t]) return; seen[t]=1; out.push(t); }); return out.slice(0,5); }
+  function parseTags(s){ var parts=Array.isArray(s)?s:(typeof s==="string"?s.split(","):[]); var seen={}; var out=[]; parts.forEach(function(p){ var t=String(p).trim(); if(!t) return; if(t.length>8) t=t.slice(0,8); if(seen[t]) return; seen[t]=1; out.push(t); }); return out.slice(0,5); }
   function priorityRank(p){ return p==="高"?0:(p==="低"?2:1); }
   function fmt(d){ var m=""+(d.getMonth()+1); var day=""+d.getDate(); return d.getFullYear()+"-"+(m.length<2?"0"+m:m)+"-"+(day.length<2?"0"+day:day); }
   function addDays(ds, days){ var d=new Date(ds+"T00:00:00"); d.setDate(d.getDate()+days); return fmt(d); }
   function addMonths(ds){ var d=new Date(ds+"T00:00:00"); var day=d.getDate(); d.setDate(1); d.setMonth(d.getMonth()+1); var last=new Date(d.getFullYear(), d.getMonth()+1, 0).getDate(); d.setDate(Math.min(day, last)); return fmt(d); }
   function todayStr(){ return fmt(new Date()); }
   function nextRepeatDate(deadline, repeat, today){ if(!deadline) return null; var next=deadline; for(var i=0;i<366;i++){ next=repeat==="每天"?addDays(next,1):repeat==="每周"?addDays(next,7):addMonths(next); if(next>today) return next; } return next; }
-  function toLocal(row){ return {"内容":row.content,"已完成":!!row.done,"优先级":row.priority,"截止日期":row.deadline||null,"标签":row.tags||[],"重复":row.repeat_rule,"_id":row.id}; }
-  function fromLocal(item){ return {content:item["内容"],done:!!item["已完成"],priority:item["优先级"],deadline:item["截止日期"]||null,tags:item["标签"]||[],repeat_rule:item["重复"]}; }
+  function normNote(v){ return typeof v==="string"?v.trim().slice(0,200):""; }
+  function toLocal(row){ return {"内容":row.content,"已完成":!!row.done,"优先级":row.priority,"截止日期":row.deadline||null,"标签":row.tags||[],"重复":row.repeat_rule,"备注":normNote(row.note),"_id":row.id}; }
+  function fromLocal(item){ return {content:item["内容"],done:!!item["已完成"],priority:item["优先级"],deadline:item["截止日期"]||null,tags:item["标签"]||[],repeat_rule:item["重复"],note:normNote(item["备注"])}; }
   var email="", userId="", token="", items=[];
-  var view="todos", filter="all", search="", tagFilter=null, lastDeleted=null, editingId=null, editingDraft=null, bg="white";
+  var view="todos", filter="all", search="", tagFilter=null, lastDeleted=null, editingId=null, editingDraft=null, bg="white", serverStats=null;
   try { bg = localStorage.getItem("todo-web-bg") || "white"; if(bg!=="dark" && bg!=="eye") bg="white"; } catch(e) {}
   try { token = localStorage.getItem("todo-web-session-token") || ""; email = localStorage.getItem("todo-web-session-email") || ""; userId = localStorage.getItem("todo-web-session-user") || ""; } catch(e) {}
   function cacheKey(){ return "todo-web-cloud-cache-" + (userId || email); }
@@ -172,12 +176,13 @@
     try {
       var data = await api("/api/todos", "GET");
       items = (data.todos || []).map(toLocal);
+      serverStats = (data.stats && typeof data.stats.total === "number" && typeof data.stats.done === "number") ? {total:data.stats.total, done:data.stats.done} : null;
       saveCache();
       document.getElementById("cloud-hint").textContent = "";
       await maybeImport();
     } catch(e) {
       if(String(e.message) === "unauthorized") return;
-      items = loadCache();
+      items = loadCache(); serverStats = null;
       document.getElementById("cloud-hint").textContent = "云端未连接，显示本地缓存";
     }
     render();
@@ -198,9 +203,9 @@
       try { var created = await api("/api/todos", "POST", fromLocal(legacy[j])); items.push(toLocal(created.todo)); } catch(e) {}
     }
     try { localStorage.setItem(importedKey, "1"); } catch(e) {}
-    saveCache(); render();
+    serverStats=null; saveCache(); render();
   }
-  var input=document.getElementById("todo-input"), priSel=document.getElementById("add-priority"), dateInput=document.getElementById("add-deadline"), tagInput=document.getElementById("tag-input"), repeatSel=document.getElementById("add-repeat");
+  var input=document.getElementById("todo-input"), priSel=document.getElementById("add-priority"), dateInput=document.getElementById("add-deadline"), tagInput=document.getElementById("tag-input"), noteInput=document.getElementById("note-input"), repeatSel=document.getElementById("add-repeat");
   var list=document.getElementById("todo-list"), errorEl=document.getElementById("error-message"), searchInput=document.getElementById("search-input"), statsEl=document.getElementById("stats"), undoArea=document.getElementById("undo-area"), bgSelect=document.getElementById("bg-select"), tagListEl=document.getElementById("tag-list");
   bgSelect.value = bg;
   function priColor(p){ return p==="高"?"#d1453b":(p==="中"?"#eb8909":"#808080"); }
@@ -210,7 +215,7 @@
     document.body.classList.toggle("dark", bg==="dark"); document.body.classList.toggle("eye", bg==="eye"); bgSelect.value=bg;
     document.getElementById("todos-view").style.display=view==="todos"?"block":"none";
     document.getElementById("users-view").style.display=view==="users"?"block":"none";
-    var total=items.length, done=items.filter(function(i){return i["已完成"];}).length;
+    var total=serverStats?serverStats.total:items.length, done=serverStats?serverStats.done:items.filter(function(i){return i["已完成"];}).length;
     statsEl.textContent="已完成 "+done+" / 总共 "+total+" · 进度 "+(total===0?0:Math.round(done/total*100))+"%";
     document.getElementById("detail-stats").textContent="已完成 "+done+" / 总共 "+total+" · 进度 "+(total===0?0:Math.round(done/total*100))+"%";
     document.querySelectorAll(".side-count").forEach(function(el){ var k=el.getAttribute("data-count"); el.textContent=k==="all"?total:(k==="todo"?total-done:done); });
@@ -221,7 +226,7 @@
     Object.keys(counts).forEach(function(t){ var b=document.createElement("button"); b.className="tag-btn"+(tagFilter===t?" active":""); b.innerHTML="<span>"+t+"</span><span>"+counts[t]+"</span>"; b.addEventListener("click", function(){ tagFilter=t; render(); }); tagListEl.appendChild(b); });
     undoArea.style.display=lastDeleted?"block":"none";
     list.innerHTML="";
-    if(total===0){ var li0=document.createElement("li"); li0.className="empty"; li0.textContent="暂无待办"; list.appendChild(li0); return; }
+    if(items.length===0){ var li0=document.createElement("li"); li0.className="empty"; li0.textContent="暂无待办"; list.appendChild(li0); return; }
     var q=search.trim();
     var arr=items.map(function(it,idx){return {item:it,idx:idx};}).filter(function(o){ if(filter==="todo" && o.item["已完成"]) return false; if(filter==="done" && !o.item["已完成"]) return false; if(tagFilter && (o.item["标签"]||[]).indexOf(tagFilter)<0) return false; if(q && o.item["内容"].indexOf(q)<0) return false; return true; }).sort(function(a,b){ var r=priorityRank(a.item["优先级"])-priorityRank(b.item["优先级"]); return r!==0?r:a.idx-b.idx; });
     if(arr.length===0){ var li1=document.createElement("li"); li1.className="empty"; li1.textContent="没有符合条件的待办"; list.appendChild(li1); return; }
@@ -234,18 +239,19 @@
         var esel=document.createElement("select"); ["高","中","低"].forEach(function(p){ var op=document.createElement("option"); op.value=p; op.textContent=p; if(p===editingDraft["优先级"]) op.selected=true; esel.appendChild(op); });
         var edate=document.createElement("input"); edate.type="date"; edate.value=editingDraft["截止日期"]||"";
         var etag=document.createElement("input"); etag.type="text"; etag.value=(editingDraft["标签"]||[]).join(","); etag.placeholder="标签，用逗号分隔"; etag.style.padding="10px 14px"; etag.style.border="1px solid #ddd"; etag.style.borderRadius="999px";
+        var enote=document.createElement("input"); enote.type="text"; enote.value=editingDraft["备注"]||""; enote.placeholder="备注（可选，最多 200 字）"; enote.maxLength=200; enote.style.padding="10px 14px"; enote.style.border="1px solid #ddd"; enote.style.borderRadius="999px";
         var erep=document.createElement("select"); ["不重复","每天","每周","每月"].forEach(function(p){ var op=document.createElement("option"); op.value=p; op.textContent=p; if(p===editingDraft["重复"]) op.selected=true; erep.appendChild(op); });
         var saveBtn=document.createElement("button"); saveBtn.textContent="保存"; saveBtn.style.padding="8px 16px"; saveBtn.style.cursor="pointer"; saveBtn.style.background="#e44332"; saveBtn.style.color="#fff"; saveBtn.style.border="0"; saveBtn.style.borderRadius="999px";
         var cancelBtn=textBtn("取消");
         saveBtn.addEventListener("click", async function(){
           if(!einput.value.trim()){ errorEl.textContent="请输入待办内容"; return; }
           try {
-            var updated = await api("/api/todos/"+encodeURIComponent(item._id), "PATCH", {content:einput.value.trim(),priority:esel.value,deadline:edate.value||null,tags:parseTags(etag.value),repeat_rule:erep.value});
-            items[index] = toLocal(updated.todo); errorEl.textContent=""; editingId=null; editingDraft=null; saveCache(); render();
+            var updated = await api("/api/todos/"+encodeURIComponent(item._id), "PATCH", {content:einput.value.trim(),priority:esel.value,deadline:edate.value||null,tags:parseTags(etag.value),repeat_rule:erep.value,note:normNote(enote.value)});
+            items[index] = toLocal(updated.todo); serverStats=null; errorEl.textContent=""; editingId=null; editingDraft=null; saveCache(); render();
           } catch(e) { if(String(e.message)!=="unauthorized") errorEl.textContent="云端保存失败，请重试"; }
         });
         cancelBtn.addEventListener("click", function(){ editingId=null; editingDraft=null; errorEl.textContent=""; render(); });
-        row.appendChild(esel); row.appendChild(edate); row.appendChild(etag); row.appendChild(erep); row.appendChild(saveBtn); row.appendChild(cancelBtn); li.appendChild(einput); li.appendChild(row);
+        row.appendChild(esel); row.appendChild(edate); row.appendChild(etag); row.appendChild(enote); row.appendChild(erep); row.appendChild(saveBtn); row.appendChild(cancelBtn); li.appendChild(einput); li.appendChild(row);
       } else {
         var top=document.createElement("div"); top.className="row-top";
         var circ=document.createElement("button"); circ.type="button"; circ.textContent=item["已完成"]?"✓":""; circ.className="circ"; circ.style.borderColor=priColor(item["优先级"]); if(item["已完成"]) circ.style.background=priColor(item["优先级"]);
@@ -253,10 +259,10 @@
           var wasDone=item["已完成"];
           try {
             var updated = await api("/api/todos/"+encodeURIComponent(item._id), "PATCH", {done:!wasDone});
-            items[index] = toLocal(updated.todo);
+            items[index] = toLocal(updated.todo); serverStats=null;
             if(!wasDone && item["重复"]!=="不重复"){
               var nxt = nextRepeatDate(item["截止日期"], item["重复"], todayStr());
-              var created = await api("/api/todos", "POST", {content:item["内容"],priority:item["优先级"],deadline:nxt,tags:item["标签"]||[],repeat_rule:item["重复"]});
+              var created = await api("/api/todos", "POST", {content:item["内容"],priority:item["优先级"],deadline:nxt,tags:item["标签"]||[],repeat_rule:item["重复"],note:normNote(item["备注"])});
               items.push(toLocal(created.todo));
             }
             saveCache(); render();
@@ -267,11 +273,12 @@
         var bottom=document.createElement("div"); bottom.className="row-bottom";
         if(item["截止日期"]){ var dspan=document.createElement("span"); dspan.textContent=item["截止日期"]; bottom.appendChild(dspan); if(!item["已完成"] && item["截止日期"]<today){ var over=document.createElement("span"); over.textContent="逾期"; over.className="overdue"; bottom.appendChild(over); } }
         (item["标签"]||[]).forEach(function(t){ var pill=document.createElement("span"); pill.className="tag-pill"; pill.textContent=t; bottom.appendChild(pill); });
+        if(item["备注"]){ var nspan=document.createElement("span"); nspan.className="note-text"; nspan.textContent="备注："+item["备注"]; bottom.appendChild(nspan); }
         if(item["重复"]!=="不重复"){ var rep=document.createElement("span"); rep.className="repeat-label"; rep.textContent=item["重复"]+"重复"; bottom.appendChild(rep); }
         var spacer=document.createElement("span"); spacer.className="spacer"; bottom.appendChild(spacer);
-        var editBtn=textBtn("编辑"); editBtn.addEventListener("click", function(){ editingId=item._id; editingDraft={"内容":item["内容"],"优先级":item["优先级"],"截止日期":item["截止日期"]||"","标签":(item["标签"]||[]).slice(),"重复":item["重复"]}; errorEl.textContent=""; render(); });
+        var editBtn=textBtn("编辑"); editBtn.addEventListener("click", function(){ editingId=item._id; editingDraft={"内容":item["内容"],"优先级":item["优先级"],"截止日期":item["截止日期"]||"","标签":(item["标签"]||[]).slice(),"重复":item["重复"],"备注":item["备注"]||""}; errorEl.textContent=""; render(); });
         var delBtn=textBtn("删除"); delBtn.addEventListener("click", async function(){
-          try { await api("/api/todos/"+encodeURIComponent(item._id), "DELETE"); var r=items.splice(index,1)[0]; lastDeleted={item:r,index:index}; editingId=null; editingDraft=null; saveCache(); render(); } catch(e) { if(String(e.message)!=="unauthorized") errorEl.textContent="云端删除失败，请重试"; }
+          try { await api("/api/todos/"+encodeURIComponent(item._id), "DELETE"); var r=items.splice(index,1)[0]; serverStats=null; lastDeleted={item:r,index:index}; editingId=null; editingDraft=null; saveCache(); render(); } catch(e) { if(String(e.message)!=="unauthorized") errorEl.textContent="云端删除失败，请重试"; }
         });
         bottom.appendChild(editBtn); bottom.appendChild(delBtn); li.appendChild(top); li.appendChild(bottom);
       }
@@ -308,8 +315,8 @@
   document.getElementById("add-button").addEventListener("click", async function(){
     if(!input.value.trim()){ errorEl.textContent="请输入待办内容"; return; }
     try {
-      var created = await api("/api/todos", "POST", {content:input.value.trim(),priority:priSel.value.replace("优先级",""),deadline:dateInput.value||null,tags:parseTags(tagInput.value),repeat_rule:repeatSel.value});
-      items.push(toLocal(created.todo)); errorEl.textContent=""; input.value=""; dateInput.value=""; tagInput.value=""; saveCache(); render();
+      var created = await api("/api/todos", "POST", {content:input.value.trim(),priority:priSel.value.replace("优先级",""),deadline:dateInput.value||null,tags:parseTags(tagInput.value),repeat_rule:repeatSel.value,note:normNote(noteInput.value)});
+      items.push(toLocal(created.todo)); serverStats=null; errorEl.textContent=""; input.value=""; dateInput.value=""; tagInput.value=""; noteInput.value=""; saveCache(); render();
     } catch(e) { if(String(e.message)!=="unauthorized") errorEl.textContent="云端保存失败，请重试"; }
   });
   input.addEventListener("keydown", function(e){ if(e.key==="Enter") document.getElementById("add-button").click(); });
@@ -318,7 +325,7 @@
   bgSelect.addEventListener("change", function(){ bg=bgSelect.value; try { localStorage.setItem("todo-web-bg", bg); } catch(e) {} render(); });
   document.getElementById("undo-button").addEventListener("click", async function(){
     if(!lastDeleted) return;
-    try { var created = await api("/api/todos", "POST", fromLocal(lastDeleted.item)); items.splice(Math.min(lastDeleted.index, items.length),0,toLocal(created.todo)); lastDeleted=null; saveCache(); render(); } catch(e) { if(String(e.message)!=="unauthorized") errorEl.textContent="云端保存失败，请重试"; }
+    try { var created = await api("/api/todos", "POST", fromLocal(lastDeleted.item)); items.splice(Math.min(lastDeleted.index, items.length),0,toLocal(created.todo)); serverStats=null; lastDeleted=null; saveCache(); render(); } catch(e) { if(String(e.message)!=="unauthorized") errorEl.textContent="云端保存失败，请重试"; }
   });
   if(token && email){ showApp(); }
 

@@ -3,8 +3,8 @@
 # （排序/日期推算/标签去重等逻辑错误）。Python 标准库驱动：从组件源码抽取
 # 函数原文与归一表达式原文，拼成 Node 脚本在 /tmp 执行，不改组件代码。
 # 抽取失败直接 FAIL（函数被改名/删除时传感器必须报出来，不静默跳过）。
-# 断言语义以 index.html 与 api 实际代码为准；数组入参的 parseTags 不去重不截断，
-# 这是现状语义，照实断言并在自验报告标注，不替组件改语义。
+# 断言语义以 index.html 与 api 实际代码为准；2026-12-22 实验一轮起，
+# deadline 日历合法性与数组入参 parseTags 一致性按正确语义断言（见自验报告）。
 # 用法：python3 .harness/sensors/behavior-check.py；退出码 0 全过，1 有失败。
 import json
 import pathlib
@@ -59,7 +59,7 @@ api_id = read("api/todos/[id].js")
 # 前端纯函数（改名防与 api 版 parseTags 冲突）
 fe_funcs = {}
 for name in ["parseTags", "priorityRank", "fmt", "addDays", "addMonths",
-             "nextRepeatDate", "toLocal", "fromLocal"]:
+             "nextRepeatDate", "normNote", "toLocal", "fromLocal"]:
     fe_funcs[name] = extract_function(html, name)
     check("抽取前端函数 " + name, fe_funcs[name] is not None)
 
@@ -73,8 +73,14 @@ prio_expr = extract_expr(api_todos, r"const priority = (\(body\.priority[^;]*);"
 check("抽取 api priority 归一表达式", prio_expr is not None)
 repeat_expr = extract_expr(api_todos, r"const repeat_rule = (\(body\.repeat_rule[^;]*);")
 check("抽取 api repeat_rule 归一表达式", repeat_expr is not None)
-deadline_expr = extract_expr(api_todos, r"const deadline = (\(body\.deadline[^;]*);")
-check("抽取 api deadline 归一表达式", deadline_expr is not None)
+api_norm_deadline = extract_function(api_todos, "normDeadline")
+check("抽取 api/todos.js normDeadline", api_norm_deadline is not None)
+api_id_norm_deadline = extract_function(api_id, "normDeadline")
+check("抽取 api/todos/[id].js normDeadline", api_id_norm_deadline is not None)
+api_norm_note = extract_function(api_todos, "normNote")
+check("抽取 api/todos.js normNote", api_norm_note is not None)
+api_id_norm_note = extract_function(api_id, "normNote")
+check("抽取 api/todos/[id].js normNote", api_id_norm_note is not None)
 
 if failed:
     print("---")
@@ -84,15 +90,19 @@ if failed:
 fe_code = "\n".join(
     (fe_funcs[n].replace("function " + n, "function fe_" + n, 1)
      .replace("addDays(", "fe_addDays(").replace("addMonths(", "fe_addMonths(")
-     .replace("fmt(", "fe_fmt("))
+     .replace("fmt(", "fe_fmt(").replace("normNote(", "fe_normNote("))
     for n in ["parseTags", "priorityRank", "fmt", "addDays", "addMonths",
-              "nextRepeatDate", "toLocal", "fromLocal"])
+              "nextRepeatDate", "normNote", "toLocal", "fromLocal"])
 # 上面批量替换会把函数声明名也二次替换，修正声明行
 fe_code = re.sub(r"function fe_fe_", "function fe_", fe_code)
 
 node_script = fe_code + "\n" + api_parse_tags.replace(
     "function parseTags", "function apiParseTags", 1) + "\n" + api_id_parse_tags.replace(
-    "function parseTags", "function apiIdParseTags", 1) + r"""
+    "function parseTags", "function apiIdParseTags", 1) + "\n" + api_norm_deadline.replace(
+    "function normDeadline", "function apiNormDeadline", 1) + "\n" + api_id_norm_deadline.replace(
+    "function normDeadline", "function apiIdNormDeadline", 1) + "\n" + api_norm_note.replace(
+    "function normNote", "function apiNormNote", 1) + "\n" + api_id_norm_note.replace(
+    "function normNote", "function apiIdNormNote", 1) + r"""
 const results = [];
 function eq(name, got, want) {
   const ok = JSON.stringify(got) === JSON.stringify(want);
@@ -105,14 +115,22 @@ eq("fe parseTags 去重", fe_parseTags("a,b,a"), ["a", "b"]);
 eq("fe parseTags 空格与空项", fe_parseTags(" a , ,b "), ["a", "b"]);
 eq("fe parseTags 超8字截断", fe_parseTags("123456789"), ["12345678"]);
 eq("fe parseTags 上限5个", fe_parseTags("1,2,3,4,5,6"), ["1", "2", "3", "4", "5"]);
-eq("fe parseTags 数组入参 trim/过滤/上限5（现状：不去重）",
-   fe_parseTags([" a ", "", "a"]), ["a", "a"]);
+eq("fe parseTags 数组入参去重", fe_parseTags([" a ", "", "a"]), ["a"]);
+eq("fe parseTags 数组入参超8字截断", fe_parseTags(["123456789"]), ["12345678"]);
+eq("fe parseTags 数组入参上限5个", fe_parseTags(["1", "2", "3", "4", "5", "6"]), ["1", "2", "3", "4", "5"]);
+eq("fe parseTags 数组截断后去重", fe_parseTags(["123456789", "123456780"]), ["12345678"]);
 // api parseTags（两处副本同语义）
 eq("api parseTags 去重", apiParseTags("x,y,x"), ["x", "y"]);
 eq("api parseTags 非字符串非数组", apiParseTags(123), []);
 eq("api parseTags 超8字截断", apiParseTags("123456789"), ["12345678"]);
 eq("api[id] parseTags 去重", apiIdParseTags("x,y,x"), ["x", "y"]);
 eq("api[id] parseTags 上限5个", apiIdParseTags("1,2,3,4,5,6"), ["1", "2", "3", "4", "5"]);
+eq("api parseTags 数组入参去重", apiParseTags([" x ", "", "x"]), ["x"]);
+eq("api parseTags 数组入参超8字截断", apiParseTags(["123456789"]), ["12345678"]);
+eq("api parseTags 数组入参上限5个", apiParseTags(["1", "2", "3", "4", "5", "6"]), ["1", "2", "3", "4", "5"]);
+eq("api[id] parseTags 数组入参去重", apiIdParseTags([" x ", "", "x"]), ["x"]);
+eq("api[id] parseTags 数组入参超8字截断", apiIdParseTags(["123456789"]), ["12345678"]);
+eq("api[id] parseTags 数组入参上限5个", apiIdParseTags(["1", "2", "3", "4", "5", "6"]), ["1", "2", "3", "4", "5"]);
 // priorityRank
 eq("priorityRank 高=0", fe_priorityRank("高"), 0);
 eq("priorityRank 中=1", fe_priorityRank("中"), 1);
@@ -138,12 +156,24 @@ const row = {id: "i1", content: "写报告", done: 1, priority: "高",
              deadline: "2026-12-25", tags: ["工作"], repeat_rule: "每周"};
 eq("toLocal/fromLocal 往返", fe_fromLocal(fe_toLocal(row)),
    {content: "写报告", done: true, priority: "高", deadline: "2026-12-25",
-    tags: ["工作"], repeat_rule: "每周"});
+    tags: ["工作"], repeat_rule: "每周", note: ""});
+eq("toLocal 旧数据无 note 备注为空", fe_toLocal({content: "x", done: 0})["备注"], "");
+eq("toLocal/fromLocal note 往返", fe_fromLocal(fe_toLocal({content: "x", done: 0, note: " 记得带伞 "})).note, "记得带伞");
+eq("fe normNote 去空白", fe_normNote("  hi  "), "hi");
+eq("fe normNote 非字符串归空", fe_normNote(123), "");
+eq("fe normNote null 归空", fe_normNote(null), "");
+eq("fe normNote 截断200字", fe_normNote("a".repeat(250)).length, 200);
+eq("api normNote 去空白", apiNormNote("  hi  "), "hi");
+eq("api normNote 非字符串归空", apiNormNote({}), "");
+eq("api normNote 截断200字", apiNormNote("b".repeat(201)).length, 200);
+eq("api[id] normNote 去空白", apiIdNormNote("  hi  "), "hi");
+eq("api[id] normNote undefined 归空", apiIdNormNote(undefined), "");
+eq("api[id] normNote 截断200字", apiIdNormNote("c".repeat(300)).length, 200);
 eq("toLocal 无截止=null", fe_toLocal({content: "x", done: 0})["截止日期"], null);
 // api 归一表达式（原文求值）
 function normPriority(body) { return __PRIO__; }
 function normRepeat(body) { return __REPEAT__; }
-function normDeadline(body) { return __DEADLINE__; }
+function normDeadline(body) { return apiNormDeadline(body.deadline); }
 eq("api priority 高保留", normPriority({priority: "高"}), "高");
 eq("api priority 低保留", normPriority({priority: "低"}), "低");
 eq("api priority 中保留", normPriority({priority: "中"}), "中");
@@ -152,13 +182,22 @@ eq("api priority 缺失归中", normPriority({}), "中");
 eq("api repeat 每天保留", normRepeat({repeat_rule: "每天"}), "每天");
 eq("api repeat 非法归不重复", normRepeat({repeat_rule: "每小时"}), "不重复");
 eq("api deadline 合法保留", normDeadline({deadline: "2026-12-25"}), "2026-12-25");
+eq("api deadline 闰年2月29保留", normDeadline({deadline: "2024-02-29"}), "2024-02-29");
 eq("api deadline 格式错归 null", normDeadline({deadline: "2026/12/25"}), null);
 eq("api deadline 空归 null", normDeadline({deadline: ""}), null);
+eq("api deadline 月份13归 null", normDeadline({deadline: "2026-13-45"}), null);
+eq("api deadline 2月30归 null", normDeadline({deadline: "2026-02-30"}), null);
+eq("api deadline 非闰年2月29归 null", normDeadline({deadline: "2026-02-29"}), null);
+eq("api deadline 4月31归 null", normDeadline({deadline: "2026-04-31"}), null);
+eq("api[id] deadline 合法保留", apiIdNormDeadline("2026-12-25"), "2026-12-25");
+eq("api[id] deadline 月份13归 null", apiIdNormDeadline("2026-13-45"), null);
+eq("api[id] deadline 2月30归 null", apiIdNormDeadline("2026-02-30"), null);
+eq("api[id] deadline 空归 null", apiIdNormDeadline(""), null);
+eq("api[id] deadline null归 null", apiIdNormDeadline(null), null);
 console.log(JSON.stringify(results));
 """
 node_script = (node_script.replace("__PRIO__", prio_expr)
-               .replace("__REPEAT__", repeat_expr)
-               .replace("__DEADLINE__", deadline_expr))
+               .replace("__REPEAT__", repeat_expr))
 
 with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as t:
     t.write(node_script)

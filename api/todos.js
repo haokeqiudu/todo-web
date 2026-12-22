@@ -30,14 +30,29 @@ function dbClient() {
   return createClient(url, key);
 }
 function parseTags(input) {
-  if (Array.isArray(input)) return input.map(function (t) { return String(t).trim(); }).filter(Boolean).slice(0, 5);
-  if (!input || typeof input !== 'string') return [];
+  const parts = Array.isArray(input) ? input : (typeof input === 'string' ? input.split(',') : []);
   const seen = {}; const out = [];
-  input.split(',').forEach(function (part) { let t = part.trim(); if (!t) return; if (t.length > 8) t = t.slice(0, 8); if (seen[t]) return; seen[t] = 1; out.push(t); });
+  parts.forEach(function (part) { let t = String(part).trim(); if (!t) return; if (t.length > 8) t = t.slice(0, 8); if (seen[t]) return; seen[t] = 1; out.push(t); });
   return out.slice(0, 5);
 }
+function normDeadline(v) {
+  if (!v || typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const d = new Date(v + 'T00:00:00Z');
+  return (!isNaN(d) && d.toISOString().slice(0, 10) === v) ? v : null;
+}
+function normNote(v) {
+  return typeof v === 'string' ? v.trim().slice(0, 200) : '';
+}
 function toApi(row) {
-  return { id: row.id, content: row.content, done: !!row.done, priority: row.priority, deadline: row.deadline || null, tags: row.tags || [], repeat_rule: row.repeat_rule, created_at: row.created_at };
+  return { id: row.id, content: row.content, done: !!row.done, priority: row.priority, deadline: row.deadline || null, tags: row.tags || [], repeat_rule: row.repeat_rule, note: normNote(row.note), created_at: row.created_at };
+}
+function queryTag(req) {
+  let raw = req.query && req.query.tag;
+  if (raw === undefined && req.url) {
+    try { raw = new URL(req.url, 'http://localhost').searchParams.get('tag') || undefined; } catch (e) {}
+  }
+  if (Array.isArray(raw)) raw = raw[0];
+  return typeof raw === 'string' ? raw.trim() : '';
 }
 module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') { res.status(200).end(); return; }
@@ -49,16 +64,26 @@ module.exports = async (req, res) => {
   if (req.method === 'GET') {
     const { data, error } = await db.from('todos').select('*').eq('user_id', user.id).order('created_at', { ascending: true });
     if (error) { json(res, 500, { error: '云端读取失败，请重试' }); return; }
-    json(res, 200, { todos: (data || []).map(toApi) }); return;
+    const all = (data || []).map(toApi);
+    const stats = { total: all.length, done: all.filter(function (t) { return t.done; }).length };
+    const tag = queryTag(req);
+    const todos = tag ? all.filter(function (t) { return (t.tags || []).indexOf(tag) >= 0; }) : all;
+    json(res, 200, { todos: todos, stats: stats }); return;
   }
   if (req.method === 'POST') {
     const body = await parseBody(req);
     const content = String(body.content || '').trim();
     if (!content) { json(res, 400, { error: '请输入待办内容' }); return; }
     const priority = (body.priority === '高' || body.priority === '低') ? body.priority : '中';
-    const deadline = (body.deadline && /^\d{4}-\d{2}-\d{2}$/.test(body.deadline)) ? body.deadline : null;
+    const deadline = normDeadline(body.deadline);
     const repeat_rule = (body.repeat_rule === '每天' || body.repeat_rule === '每周' || body.repeat_rule === '每月') ? body.repeat_rule : '不重复';
-    const { data, error } = await db.from('todos').insert([{ user_id: user.id, content, done: false, priority, deadline, tags: parseTags(body.tags), repeat_rule }]).select().single();
+    // note 列需人工迁移后才存在（见 .harness/guides/note列迁移草稿.sql）：
+    // 无备注时不写 note 列；有备注先带 note 写，失败则去掉 note 重试，保证加列前应用不崩。
+    const note = normNote(body.note);
+    const row = { user_id: user.id, content, done: false, priority, deadline, tags: parseTags(body.tags), repeat_rule };
+    if (note) row.note = note;
+    let { data, error } = await db.from('todos').insert([row]).select().single();
+    if (error && note) { delete row.note; ({ data, error } = await db.from('todos').insert([row]).select().single()); }
     if (error) { json(res, 500, { error: '云端保存失败，请重试' }); return; }
     json(res, 200, { todo: toApi(data) }); return;
   }
